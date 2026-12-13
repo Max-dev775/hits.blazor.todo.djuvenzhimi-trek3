@@ -1,0 +1,10 @@
+Преподаватель (Teacher)
+    Почта (Email): teacher@test.com
+    Пароль: Teacher123!
+
+Студент (Student)
+    Почта (Email): student@test.com
+    Пароль: Student123!
+Студент 
+    Почта (Email): a@yandex.ru
+    Пароль: Aa_12345

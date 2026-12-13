@@ -1,0 +1,119 @@
+﻿@page "/manage"
+@rendermode InteractiveServer
+@using LearningPlatform.Models
+@using LearningPlatform.Services
+@using Microsoft.AspNetCore.Authorization
+@inject CourseService CourseService
+@attribute [Authorize(Roles = "Teacher")]
+
+<div class="container mt-4">
+    <h3>Панель преподавателя</h3>
+    <p class="text-muted">Вы вошли как преподаватель. Здесь вы можете создавать новые курсы.</p>
+
+    <div class="card mt-3">
+        <div class="card-header">Создать новый курс</div>
+        <div class="card-body">
+            <div class="mb-3">
+                <label class="form-label">Название курса</label>
+                <input class="form-control" @bind="NewTitle" placeholder="Например: Математика" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Описание</label>
+                <input class="form-control" @bind="NewDesc" placeholder="Краткое описание" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Текст первого урока (задание)</label>
+                <textarea class="form-control" @bind="NewLessonContent" placeholder="Введите текст задания..."></textarea>
+            </div>
+            
+            <!-- Новый блок для создания теста -->
+            <div class="mb-3 mt-4 border-top pt-3">
+                <label class="form-label fw-bold">Вопрос для теста (необязательно)</label>
+                <input class="form-control" @bind="NewQuestion" placeholder="Например: Сколько будет 2+2?" />
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <input class="form-control" @bind="Option1" placeholder="Правильный ответ" />
+                </div>
+                <div class="col-md-4">
+                    <input class="form-control" @bind="Option2" placeholder="Неправильный вариант 1" />
+                </div>
+                <div class="col-md-4">
+                    <input class="form-control" @bind="Option3" placeholder="Неправильный вариант 2" />
+                </div>
+            </div>
+            <!-- Конец блока теста -->
+
+            <button class="btn btn-success" @onclick="AddCourse">Добавить курс</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Message))
+    {
+        <div class="alert alert-info mt-3">@Message</div>
+    }
+</div>
+
+@code {
+    // Переменные для урока
+    private string NewTitle = "";
+    private string NewDesc = "";
+    private string Message = "";
+    private string NewLessonContent = "";
+    
+    // Переменные для теста
+    private string NewQuestion = "";
+    private string Option1 = "";
+    private string Option2 = "";
+    private string Option3 = "";
+
+    private void AddCourse()
+    {
+        if (string.IsNullOrWhiteSpace(NewTitle)) return;
+
+        var newCourse = new Course
+        {
+            Id = CourseService.Courses.Count + 1,
+            Title = NewTitle,
+            Description = NewDesc,
+            Lessons = new List<Lesson>
+            {
+                new Lesson
+                {
+                    Id = CourseService.Courses.Count * 10 + 1,
+                    CourseId = CourseService.Courses.Count + 1,
+                    Title = "Урок 1: Введение",
+                    Content = string.IsNullOrWhiteSpace(NewLessonContent) ? "Текст задания не задан." : NewLessonContent
+                }
+            },
+            TestQuestions = new List<TestQuestion>() // инициализируем список
+        };
+
+        // Если преподаватель заполнил вопрос и все три варианта ответа, добавляем тест
+        if (!string.IsNullOrWhiteSpace(NewQuestion) &&
+            !string.IsNullOrWhiteSpace(Option1) &&
+            !string.IsNullOrWhiteSpace(Option2) &&
+            !string.IsNullOrWhiteSpace(Option3))
+        {
+            newCourse.TestQuestions.Add(new TestQuestion
+            {
+                Id = 1,
+                Question = NewQuestion,
+                Options = new List<string> { Option1, Option2, Option3 },
+                CorrectOptionIndex = 0 // Первый вариант (Option1) считается правильным
+            });
+        }
+
+        CourseService.Courses.Add(newCourse);
+        Message = $"Курс '{NewTitle}' успешно добавлен!";
+        
+        // Очищаем все поля после добавления
+        NewTitle = "";
+        NewDesc = "";
+        NewLessonContent = "";
+        NewQuestion = "";
+        Option1 = "";
+        Option2 = "";
+        Option3 = "";
+    }
+}

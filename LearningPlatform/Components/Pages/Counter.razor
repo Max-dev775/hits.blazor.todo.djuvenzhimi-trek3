@@ -1,0 +1,42 @@
+﻿@page "/counter"
+@rendermode InteractiveServer
+@using LearningPlatform.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@inject CourseService CourseService
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>Counter</PageTitle>
+
+<h1>Counter</h1>
+
+<p>Ваш текущий счет: <strong>@currentCount</strong></p>
+
+<button class="btn btn-primary" @onclick="IncrementCount">Click me</button>
+
+@if (string.IsNullOrEmpty(CurrentUserEmail))
+{
+    <p class="text-danger mt-3">Войдите в систему, чтобы сохранять свой счет!</p>
+}
+
+@code {
+	private int currentCount = 0;
+	private string CurrentUserEmail = "";
+
+	protected override async Task OnInitializedAsync()
+	{
+		// Получаем email текущего пользователя
+		Task<AuthenticationState> task = AuthProvider.GetAuthenticationStateAsync();
+        var authState = await task;
+		CurrentUserEmail = authState.User.Identity?.Name ?? "";
+
+        // Загружаем сохраненное значение
+        currentCount = CourseService.GetCounter(CurrentUserEmail);
+    }
+
+    private void IncrementCount()
+    {
+        // Увеличиваем и сохраняем
+        CourseService.IncrementCounter(CurrentUserEmail);
+        currentCount = CourseService.GetCounter(CurrentUserEmail);
+    }
+}

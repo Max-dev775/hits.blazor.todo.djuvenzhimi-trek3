@@ -1,0 +1,138 @@
+﻿@page "/course/{Id:int}"
+@rendermode InteractiveServer
+@using LearningPlatform.Models
+@using LearningPlatform.Services
+@using Microsoft.AspNetCore.Authorization
+@inject CourseService CourseService
+@inject AuthenticationStateProvider AuthProvider
+
+
+<div class="container mt-4">
+    @if (Course == null)
+    {
+        <h2 class="text-danger">Курс не найден.</h2>
+    }
+    else
+    {
+        <h2>@Course.Title</h2>
+        <p>@Course.Description</p>
+
+        <h4 class="mt-4">Уроки:</h4>
+        <div class="list-group mb-4">
+            @foreach (var lesson in Course.Lessons)
+            {
+                <div class="list-group-item">
+                    <h5>@lesson.Title</h5>
+                    <p>@lesson.Content</p>
+
+                    <AuthorizeView>
+                        <Authorized>
+                            @if (!CompletedLessons.Contains(lesson.Id))
+                            {
+                                <button class="btn btn-sm btn-success" @onclick="() => MarkCompleted(lesson.Id)">
+                                    Отметить пройденным
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-success fw-bold">✓ Урок пройден</span>
+                            }
+                        </Authorized>
+                        <NotAuthorized>
+                            <span class="text-muted">Войдите, чтобы отмечать уроки.</span>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </div>
+            }
+        </div>
+
+        @if (Course.TestQuestions.Any())
+        {
+            <h4 class="mt-4">Тестирование знаний:</h4>
+            <div class="card">
+                <div class="card-body">
+                    @if (!TestPassed)
+                    {
+                        @foreach (var q in Course.TestQuestions)
+                        {
+                            <div class="mb-3">
+                                <p class="fw-bold">@q.Question</p>
+                                @foreach (var (option, index) in q.Options.Select((val, i) => (val, i)))
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="q_@q.Id"
+                                               @onchange="() => SelectAnswer(q.Id, index)" />
+                                        <label class="form-check-label">@option</label>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        <button class="btn btn-primary" @onclick="CheckTest">Завершить тест</button>
+                        @if (ShowError)
+                        {
+                            <span class="text-danger ms-3 fw-bold">Есть ошибки! Попробуйте еще раз.</span>
+                        }
+                    }
+                    else
+                    {
+                        <div class="alert alert-success">
+                            <h5>Поздравляем!</h5>
+                            <p>Вы успешно сдали тест по этому курсу!</p>
+                            <a href="/" class="btn btn-secondary">Вернуться на главную</a>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Course? Course;
+    private Dictionary<int, int> Answers = new();
+    private bool TestPassed = false;
+    private bool ShowError = false;
+    
+    // Теперь галочки берутся из сервиса
+    private List<int> CompletedLessons = new();
+    private string CurrentUserEmail = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Course = CourseService.Courses.FirstOrDefault(c => c.Id == Id);
+        
+        // Получаем email текущего пользователя
+        var authState = await AuthProvider.GetAuthenticationStateAsync();
+        CurrentUserEmail = authState.User.Identity?.Name ?? "";
+        
+        // Загружаем его прогресс
+        CompletedLessons = CourseService.GetCompletedLessons(CurrentUserEmail);
+    }
+
+    private void MarkCompleted(int lessonId)
+    {
+        CourseService.MarkLessonCompleted(CurrentUserEmail, lessonId);
+    }
+
+    private void SelectAnswer(int questionId, int answerIndex)
+    {
+        Answers[questionId] = answerIndex;
+    }
+
+    private void CheckTest()
+    {
+        if (Course == null) return;
+        bool allCorrect = true;
+        foreach (var q in Course.TestQuestions)
+        {
+            if (!Answers.TryGetValue(q.Id, out int answer) || answer != q.CorrectOptionIndex)
+            {
+                allCorrect = false;
+                break;
+            }
+        }
+        TestPassed = allCorrect;
+        ShowError = !allCorrect;
+    }
+}
